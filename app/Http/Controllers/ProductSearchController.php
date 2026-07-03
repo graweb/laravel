@@ -53,9 +53,9 @@ class ProductSearchController extends Controller
                 )
             ); */
 
-            $baseQuery = DB::table('dbo.product_companies as pc')
-                ->join('dbo.products as p', 'p.id', '=', 'pc.product_id')
-                ->join('dbo.companies as c', 'c.id', '=', 'pc.company_id')
+            $baseQuery = DB::table('product_companies as pc')
+                ->join('products as p', 'p.id', '=', 'pc.product_id')
+                ->join('companies as c', 'c.id', '=', 'pc.company_id')
                 ->whereNull('p.deleted_at')
                 ->whereNull('c.deleted_at')
                 ->where(
@@ -212,7 +212,7 @@ class ProductSearchController extends Controller
             }
 
             if ($filter === 'a-z') {
-                $query->join('dbo.products as p', 'p.id', '=', 'product_companies.product_id')
+                $query->join('products as p', 'p.id', '=', 'product_companies.product_id')
                     ->orderByRaw('LOWER(COALESCE(product_companies.business_name, p.product)) asc')
                     ->select('product_companies.*');
             } else {

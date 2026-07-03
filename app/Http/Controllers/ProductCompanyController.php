@@ -36,8 +36,8 @@ class ProductCompanyController extends Controller
             $companyLogoUrl = $company?->companyLogo?->url;
 
             $products = ProductCompany::query()
-                ->from('dbo.product_companies as pc')
-                ->join('dbo.products as p', 'p.id', '=', 'pc.product_id')
+                ->from('product_companies as pc')
+                ->join('products as p', 'p.id', '=', 'pc.product_id')
                 ->select('pc.*')
                 ->selectRaw('p.product as product_name, p.hscode as product_hscode')
                 ->where('pc.company_id', $companyId)

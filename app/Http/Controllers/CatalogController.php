@@ -74,7 +74,7 @@ class CatalogController extends Controller
                     },
                 ])
                 ->where('catalog_id', $catalogId)
-                ->whereNull('dbo.company_catalogs.deleted_at')
+                ->whereNull('company_catalogs.deleted_at')
                 ->whereHas('company', function (Builder $builder) use ($queryText): void {
                     if ($queryText === '') {
                         return;
@@ -90,8 +90,8 @@ class CatalogController extends Controller
                             ->orWhere('alias', 'like', $like);
                     });
                 })
-                ->join('dbo.companies as c', 'c.id', '=', 'dbo.company_catalogs.company_id')
-                ->select('dbo.company_catalogs.*')
+                ->join('companies as c', 'c.id', '=', 'company_catalogs.company_id')
+                ->select('company_catalogs.*')
                 ->orderByRaw(
                     $sort === 'za'
                         ? 'LOWER(COALESCE(c.fantasy_name, c.company_name, c.alias)) DESC'
@@ -161,9 +161,9 @@ class CatalogController extends Controller
                 }
 
                 $productsQuery = ProductCompany::query()
-                    ->from('dbo.product_companies as pc')
-                    ->join('dbo.products as p', 'p.id', '=', 'pc.product_id')
-                    ->join('dbo.companies as c', 'c.id', '=', 'pc.company_id')
+                    ->from('product_companies as pc')
+                    ->join('products as p', 'p.id', '=', 'pc.product_id')
+                    ->join('companies as c', 'c.id', '=', 'pc.company_id')
                     ->whereIn('pc.company_id', $companyIds)
                     ->where('pc.is_active', true)
                     ->whereNull('p.deleted_at')
