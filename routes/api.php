@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
 
+    Route::get('/', function () {
+        return response()->json(['status' => 'ok']);
+    });
+
     // Rotas da Home
     Route::prefix('home')->group(function () {
         Route::controller(HomeController::class)->group(function () {
