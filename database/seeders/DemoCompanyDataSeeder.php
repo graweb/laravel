@@ -13,18 +13,21 @@ use App\Models\ProductCompany;
 use App\Models\Products;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class DemoCompanyDataSeeder extends Seeder
 {
+    private const SITE_URL = 'https://teste.tribomoto.com.br';
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
         DB::transaction(function (): void {
-            $users = collect(range(1, 10))->map(function (int $index): User {
+            $users = collect(range(1, 50))->map(function (int $index): User {
                 return User::firstOrCreate(
                     ['email' => sprintf('empresa-demo-%02d@example.com', $index)],
                     [
@@ -34,7 +37,7 @@ class DemoCompanyDataSeeder extends Seeder
                 );
             });
 
-            $products = collect(range(1, 20))->map(function (int $index): Products {
+            $products = collect(range(1, 50))->map(function (int $index): Products {
                 $hscode = str_pad((string) (1000000000 + $index), 10, '0', STR_PAD_LEFT);
 
                 return Products::updateOrCreate(
@@ -60,7 +63,7 @@ class DemoCompanyDataSeeder extends Seeder
                             'Empresa de demonstracao %02d criada automaticamente para popular o ambiente.',
                             $companyNumber
                         ),
-                        'website' => sprintf('https://empresa-demo-%02d.test', $companyNumber),
+                        'website' => $this->siteUrl(sprintf('/company/empresa-demo-%02d', $companyNumber)),
                         'marketplace' => null,
                         'facebook' => null,
                         'instagram' => null,
@@ -73,11 +76,14 @@ class DemoCompanyDataSeeder extends Seeder
                 );
             });
 
+            $companies->values()->chunk(10)->values()->each(function (Collection $companyChunk, int $groupIndex): void {
+                $this->seedCatalogGroup($companyChunk, $groupIndex + 1);
+            });
+
             $companies->each(function (Company $company) use ($products): void {
                 $companyNumber = (int) $company->id;
 
                 $this->seedCompanyFiles($company, $companyNumber);
-                $this->seedCatalog($company, $companyNumber);
                 $this->seedCompanyStatus($company);
                 $this->seedInternationalExperiences($company);
 
@@ -101,7 +107,7 @@ class DemoCompanyDataSeeder extends Seeder
                         ]
                     );
 
-                    if ($productIndex < 4) {
+                    if ($productIndex < 6) {
                         $this->seedProductFile($productCompany, $companyNumber, $productIndex + 1);
                     }
                 });
@@ -199,43 +205,54 @@ class DemoCompanyDataSeeder extends Seeder
                     'title' => $definition['title'],
                 ],
                 [
-                    'url' => Storage::disk('public')->url($definition['relative_path']),
+                    'url' => $this->publicUrl($definition['relative_path']),
                 ]
             );
         }
     }
 
-    private function seedCatalog(Company $company, int $companyNumber): void
+    private function seedCatalogGroup(Collection $companies, int $groupNumber): void
     {
-        $relativePath = sprintf('files/catalogs/%d/catalog-%02d.png', $company->id, $companyNumber);
-        $title = sprintf('Catalogo Demo %02d', $companyNumber);
+        $firstCompany = $companies->first();
 
-        $this->storePng($relativePath, sprintf('Catalog %02d', $companyNumber), [93, 64, 55]);
+        if (! $firstCompany instanceof Company) {
+            return;
+        }
+
+        $relativePath = sprintf('files/catalogs/%d/catalog-%02d.png', $firstCompany->id, $groupNumber);
+        $title = sprintf('Catalogo Demo Grupo %02d', $groupNumber);
+
+        $this->storePng($relativePath, sprintf('Catalog Group %02d', $groupNumber), [93, 64, 55]);
 
         $catalog = Catalog::updateOrCreate(
             [
-                'user_id' => $company->user_id,
+                'user_id' => $firstCompany->user_id,
                 'title' => $title,
             ],
             [
                 'start_date' => now()->subMonths(3)->toDateString(),
                 'end_date' => now()->addMonths(9)->toDateString(),
-                'url' => Storage::disk('public')->url($relativePath),
-                'description' => sprintf('Catalogo demonstrativo da empresa %02d.', $companyNumber),
+                'url' => $this->publicUrl($relativePath),
+                'description' => sprintf(
+                    'Catalogo demonstrativo do grupo %02d com varias empresas vinculadas.',
+                    $groupNumber
+                ),
                 'situation' => true,
             ]
         );
 
-        CompanyCatalog::query()->updateOrInsert(
-            [
-                'company_id' => $company->id,
-                'catalog_id' => $catalog->id,
-            ],
-            [
-                'updated_at' => now(),
-                'created_at' => now(),
-            ]
-        );
+        $companies->each(function (Company $company) use ($catalog): void {
+            CompanyCatalog::query()->updateOrInsert(
+                [
+                    'company_id' => $company->id,
+                    'catalog_id' => $catalog->id,
+                ],
+                [
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
+        });
     }
 
     private function seedCompanyStatus(Company $company): void
@@ -333,7 +350,7 @@ class DemoCompanyDataSeeder extends Seeder
                 'title' => $definition['title'],
             ],
             [
-                'url' => Storage::disk('public')->url($relativePath),
+                'url' => $this->publicUrl($relativePath),
                 'updated_at' => now(),
                 'created_at' => now(),
             ]
@@ -386,6 +403,16 @@ class DemoCompanyDataSeeder extends Seeder
 
         $pdf = $this->buildSimplePdf($label, $accent);
         Storage::disk('public')->put($relativePath, $pdf);
+    }
+
+    private function publicUrl(string $relativePath): string
+    {
+        return rtrim(self::SITE_URL, '/') . '/storage/' . ltrim($relativePath, '/');
+    }
+
+    private function siteUrl(string $path): string
+    {
+        return rtrim(self::SITE_URL, '/') . '/' . ltrim($path, '/');
     }
 
     private function buildSimplePdf(string $title, array $accent): string
